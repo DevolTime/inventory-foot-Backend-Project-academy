@@ -152,7 +152,7 @@ def require_roles(*allowed: Role):
 get_current_manager = require_roles(Role.ADMIN, Role.STAFF)
 # Quién puede registrar ventas.
 get_current_seller = require_roles(
-    Role.ADMIN, Role.STAFF, Role.CASHIER, Role.WAITER
+    Role.ADMIN, Role.STAFF, Role.CAJERO, Role.MESERO
 )
 # Quién puede consultar ventas y reportes.
-get_current_reporter = require_roles(Role.ADMIN, Role.STAFF, Role.CASHIER)
+get_current_reporter = require_roles(Role.ADMIN, Role.STAFF, Role.CAJERO)
