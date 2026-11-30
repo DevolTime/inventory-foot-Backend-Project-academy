@@ -50,6 +50,9 @@ async def ensure_indexes() -> None:
     await database["suppliers"].create_index(
         [("active", 1), ("name", 1)], name="active_name"
     )
+    await database["recipes"].create_index(
+        [("active", 1), ("name", 1)], name="active_name"
+    )
     await database["users"].create_index(
         [("username", 1)], name="username_unique", unique=True
     )

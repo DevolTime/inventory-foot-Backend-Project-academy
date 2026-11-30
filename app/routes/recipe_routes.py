@@ -1,0 +1,58 @@
+from fastapi import APIRouter, Depends, HTTPException, Query
+
+from app.schemas.recipe_schema import (
+    RecipeCreate,
+    RecipeResponse,
+    RecipeUpdate,
+)
+from app.services.auth_service import get_current_user
+from app.services.recipe_service import (
+    create_recipe,
+    deactivate_recipe,
+    get_recipe_by_id,
+    get_recipes,
+    update_recipe,
+)
+
+router = APIRouter(
+    prefix="/api/recipes",
+    tags=["Recipes"],
+    dependencies=[Depends(get_current_user)],
+)
+
+
+@router.post("/", response_model=RecipeResponse, status_code=201)
+async def create_new_recipe(data: RecipeCreate):
+    return await create_recipe(data)
+
+
+@router.get("/", response_model=list[RecipeResponse])
+async def list_recipes(active_only: bool = Query(default=True)):
+    return await get_recipes(active_only)
+
+
+@router.get("/{recipe_id}", response_model=RecipeResponse)
+async def get_recipe(recipe_id: str):
+    recipe = await get_recipe_by_id(recipe_id)
+    if recipe is None:
+        raise HTTPException(status_code=404, detail="Receta no encontrada")
+    return recipe
+
+
+@router.put("/{recipe_id}", response_model=RecipeResponse)
+async def update_existing_recipe(recipe_id: str, data: RecipeUpdate):
+    recipe = await update_recipe(recipe_id, data)
+    if recipe is None:
+        raise HTTPException(status_code=404, detail="Receta no encontrada")
+    return recipe
+
+
+@router.delete("/{recipe_id}")
+async def delete_recipe(recipe_id: str):
+    recipe = await deactivate_recipe(recipe_id)
+    if recipe is None:
+        raise HTTPException(status_code=404, detail="Receta no encontrada")
+    return {
+        "message": "Receta desactivada correctamente",
+        "recipe": recipe,
+    }

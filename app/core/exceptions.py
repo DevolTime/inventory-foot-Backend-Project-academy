@@ -57,6 +57,11 @@ class InvalidPurchaseError(DomainError):
     detail = "Compra no válida"
 
 
+class InvalidRecipeError(DomainError):
+    status_code = 422
+    detail = "Receta no válida"
+
+
 class SupplierInactiveError(DomainError):
     status_code = 409
     detail = "El proveedor está inactivo"
