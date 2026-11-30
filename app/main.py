@@ -12,6 +12,7 @@ from app.routes.supplier_routes import router as supplier_router
 from app.routes.purchase_routes import router as purchase_router
 from app.routes.waste_routes import router as waste_router
 from app.routes.recipe_routes import router as recipe_router
+from app.routes.sale_routes import router as sale_router
 from app.routes.auth_routes import router as auth_router
 
 
@@ -46,6 +47,7 @@ app.include_router(supplier_router)
 app.include_router(purchase_router)
 app.include_router(waste_router)
 app.include_router(recipe_router)
+app.include_router(sale_router)
 app.include_router(auth_router)
 
 

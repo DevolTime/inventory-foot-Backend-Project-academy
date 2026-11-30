@@ -38,6 +38,7 @@ def _delta(data: InventoryMovementCreate) -> int:
 async def _fefo_batches(
     ingredient_oid: ObjectId,
     session: AsyncClientSession | None = None,
+    exclude_expired: bool = False,
 ) -> list[dict]:
     """Lotes con stock, ordenados: primero los que vencen antes."""
     cursor = database["batches"].find(
@@ -48,6 +49,13 @@ async def _fefo_batches(
         session=session,
     )
     batches = [doc async for doc in cursor]
+    if exclude_expired:
+        today = datetime.now(timezone.utc).date()
+        batches = [
+            batch for batch in batches
+            if batch.get("expiration_date") is None
+            or naive(batch["expiration_date"]).date() >= today
+        ]
     batches.sort(key=fefo_key)
     return batches
 
@@ -137,11 +145,15 @@ async def _register_movement(
             batch_plan.append({"insert": {"_id": new_oid, **batch.model_dump()}})
         allocations.append(BatchAllocation(batch_id=batch_id, quantity=delta))
     else:
-        batches = await _fefo_batches(ingredient_oid, session)
+        exclude_expired = data.movement_type == MovementType.SALE
+        batches = await _fefo_batches(
+            ingredient_oid, session, exclude_expired
+        )
         available = sum(batch["quantity"] for batch in batches)
         if available < data.quantity:
+            lot_label = "lotes vigentes" if exclude_expired else "lotes disponibles"
             raise InsufficientStockError(
-                f"Solo hay {available} {data.unit_base} en lotes disponibles"
+                f"Solo hay {available} {data.unit_base} en {lot_label}"
             )
         remaining = data.quantity
         batch_id = None

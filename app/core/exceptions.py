@@ -42,6 +42,11 @@ class IngredientInactiveError(DomainError):
     detail = "El ingrediente está inactivo"
 
 
+class RecipeInactiveError(DomainError):
+    status_code = 409
+    detail = "La receta está inactiva"
+
+
 class InsufficientStockError(DomainError):
     status_code = 409
     detail = "Stock insuficiente"
