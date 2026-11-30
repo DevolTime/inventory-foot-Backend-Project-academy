@@ -17,6 +17,7 @@ from app.routes.recipe_routes import router as recipe_router
 from app.routes.sale_routes import router as sale_router
 from app.routes.report_routes import router as report_router
 from app.routes.auth_routes import router as auth_router
+from app.routes.user_routes import router as user_router
 
 
 @asynccontextmanager
@@ -71,6 +72,7 @@ app.include_router(recipe_router)
 app.include_router(sale_router)
 app.include_router(report_router)
 app.include_router(auth_router)
+app.include_router(user_router)
 
 
 @app.get("/")

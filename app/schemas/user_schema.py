@@ -23,6 +23,18 @@ class UserCreate(BaseModel):
     role: Role = Role.STAFF
 
 
+class UserPasswordUpdate(BaseModel):
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class UserRoleUpdate(BaseModel):
+    role: Role
+
+
+class UserActiveUpdate(BaseModel):
+    active: bool
+
+
 class LoginRequest(BaseModel):
     username: str
     password: str
