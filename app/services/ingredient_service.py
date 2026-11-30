@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 
 from bson import ObjectId
 
-from app.config.database import database
+from app.config.database import client, database
 from app.core.exceptions import InvalidObjectIdError, NoChangesError
 from app.core.units import convert_to_base, ensure_same_dimension, get_base_unit
 from app.models.ingredient import Ingredient
@@ -33,32 +33,37 @@ async def create_ingredient(data: IngredientCreate):
         unit=base_unit,
         minimum_stock=data.minimum_stock,
     )
-    result = await database["ingredients"].insert_one(
-        ingredient.model_dump()
-    )
-    ingredient_id = str(result.inserted_id)
-
     initial_quantity = convert_to_base(data.quantity, data.unit.value)
     final_quantity = 0
     updated_at = ingredient.updated_at
 
-    if initial_quantity > 0:
-        movement = await register_movement(
-            InventoryMovementCreate(
-                ingredient_id=ingredient_id,
-                movement_type=MovementType.ADJUSTMENT,
-                quantity=initial_quantity,
-                unit_base=base_unit,
-                direction="in",
-                source_document={
-                    "type": "ingredient_creation",
-                    "id": ingredient_id,
-                },
-                notes="Stock inicial del ingrediente",
+    # Ingrediente + movimiento inicial + lote: una sola transacción.
+    session = client.start_session()
+    async with session:
+        async with await session.start_transaction():
+            result = await database["ingredients"].insert_one(
+                ingredient.model_dump(), session=session
             )
-        )
-        final_quantity = movement["balance_after"]
-        updated_at = movement["created_at"]
+            ingredient_id = str(result.inserted_id)
+
+            if initial_quantity > 0:
+                movement = await register_movement(
+                    InventoryMovementCreate(
+                        ingredient_id=ingredient_id,
+                        movement_type=MovementType.ADJUSTMENT,
+                        quantity=initial_quantity,
+                        unit_base=base_unit,
+                        direction="in",
+                        source_document={
+                            "type": "ingredient_creation",
+                            "id": ingredient_id,
+                        },
+                        notes="Stock inicial del ingrediente",
+                    ),
+                    session=session,
+                )
+                final_quantity = movement["balance_after"]
+                updated_at = movement["created_at"]
 
     return {
         "id": ingredient_id,
@@ -89,55 +94,63 @@ async def get_ingredient_by_id(ingredient_id: str):
 
 async def update_ingredient(ingredient_id: str, data: IngredientUpdate):
     oid = _object_id(ingredient_id)
-    current = await database["ingredients"].find_one({"_id": oid})
-    if current is None:
-        return None
-
     update_data = data.model_dump(exclude_unset=True)
     if not update_data:
         raise NoChangesError("No se enviaron campos para actualizar")
 
-    if "quantity" in update_data or "unit" in update_data:
-        new_quantity = update_data.get("quantity")
-        new_unit = update_data.get("unit")
-        current_base = current["unit"]
-
-        if new_quantity is not None:
-            requested_unit = (
-                _unit_value(new_unit) if new_unit is not None else current_base
+    session = client.start_session()
+    async with session:
+        async with await session.start_transaction():
+            current = await database["ingredients"].find_one(
+                {"_id": oid}, session=session
             )
-            ensure_same_dimension(requested_unit, current_base)
-            target = convert_to_base(new_quantity, requested_unit)
-            delta = target - current["quantity"]
+            if current is None:
+                return None
 
-            if delta != 0:
-                await register_movement(
-                    InventoryMovementCreate(
-                        ingredient_id=ingredient_id,
-                        movement_type=MovementType.ADJUSTMENT,
-                        quantity=abs(delta),
-                        unit_base=current_base,
-                        direction="in" if delta > 0 else "out",
-                        source_document={
-                            "type": "ingredient_update",
-                            "id": ingredient_id,
-                        },
-                        notes="Ajuste desde edición de ingrediente",
+            if "quantity" in update_data or "unit" in update_data:
+                new_quantity = update_data.get("quantity")
+                new_unit = update_data.get("unit")
+                current_base = current["unit"]
+
+                if new_quantity is not None:
+                    requested_unit = (
+                        _unit_value(new_unit) if new_unit is not None else current_base
                     )
-                )
+                    ensure_same_dimension(requested_unit, current_base)
+                    target = convert_to_base(new_quantity, requested_unit)
+                    delta = target - current["quantity"]
 
-            update_data["unit"] = get_base_unit(requested_unit)
-        else:
-            ensure_same_dimension(_unit_value(new_unit), current_base)
-            update_data["unit"] = current_base
+                    if delta != 0:
+                        await register_movement(
+                            InventoryMovementCreate(
+                                ingredient_id=ingredient_id,
+                                movement_type=MovementType.ADJUSTMENT,
+                                quantity=abs(delta),
+                                unit_base=current_base,
+                                direction="in" if delta > 0 else "out",
+                                source_document={
+                                    "type": "ingredient_update",
+                                    "id": ingredient_id,
+                                },
+                                notes="Ajuste desde edición de ingrediente",
+                            ),
+                            session=session,
+                        )
 
-    # quantity ya fue aplicada por register_movement; no se vuelve a escribir
-    update_data.pop("quantity", None)
-    update_data["updated_at"] = datetime.now(timezone.utc)
-    await database["ingredients"].update_one(
-        {"_id": oid},
-        {"$set": update_data},
-    )
+                    update_data["unit"] = get_base_unit(requested_unit)
+                else:
+                    ensure_same_dimension(_unit_value(new_unit), current_base)
+                    update_data["unit"] = current_base
+
+            # quantity ya fue aplicada por register_movement; no se vuelve a escribir
+            update_data.pop("quantity", None)
+            update_data["updated_at"] = datetime.now(timezone.utc)
+            await database["ingredients"].update_one(
+                {"_id": oid},
+                {"$set": update_data},
+                session=session,
+            )
+
     return await get_ingredient_by_id(ingredient_id)
 
 
