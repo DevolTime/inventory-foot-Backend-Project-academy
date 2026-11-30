@@ -24,7 +24,7 @@ def _unit_value(unit) -> str:
     return getattr(unit, "value", unit)
 
 
-async def create_ingredient(data: IngredientCreate):
+async def create_ingredient(data: IngredientCreate, user_id: str | None = None):
     base_unit = get_base_unit(data.unit.value)
     ingredient = Ingredient(
         name=data.name,
@@ -48,7 +48,8 @@ async def create_ingredient(data: IngredientCreate):
 
             if initial_quantity > 0:
                 movement = await register_movement(
-                    InventoryMovementCreate(
+                    user_id=user_id,
+                    data=InventoryMovementCreate(
                         ingredient_id=ingredient_id,
                         movement_type=MovementType.ADJUSTMENT,
                         quantity=initial_quantity,
@@ -92,7 +93,11 @@ async def get_ingredient_by_id(ingredient_id: str):
     return document
 
 
-async def update_ingredient(ingredient_id: str, data: IngredientUpdate):
+async def update_ingredient(
+    ingredient_id: str,
+    data: IngredientUpdate,
+    user_id: str | None = None,
+):
     oid = _object_id(ingredient_id)
     update_data = data.model_dump(exclude_unset=True)
     if not update_data:
@@ -122,7 +127,8 @@ async def update_ingredient(ingredient_id: str, data: IngredientUpdate):
 
                     if delta != 0:
                         await register_movement(
-                            InventoryMovementCreate(
+                            user_id=user_id,
+                            data=InventoryMovementCreate(
                                 ingredient_id=ingredient_id,
                                 movement_type=MovementType.ADJUSTMENT,
                                 quantity=abs(delta),

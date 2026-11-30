@@ -55,19 +55,21 @@ async def _fefo_batches(
 async def register_movement(
     data: InventoryMovementCreate,
     session: AsyncClientSession | None = None,
+    user_id: str | None = None,
 ) -> dict:
     """Único escritor de stock. Si no recibe sesión, abre su transacción."""
     if session is None:
         session = client.start_session()
         async with session:
             async with await session.start_transaction():
-                return await _register_movement(data, session)
-    return await _register_movement(data, session)
+                return await _register_movement(data, session, user_id)
+    return await _register_movement(data, session, user_id)
 
 
 async def _register_movement(
     data: InventoryMovementCreate,
     session: AsyncClientSession,
+    user_id: str | None,
 ) -> dict:
     now = datetime.now(timezone.utc)
     ingredient_oid = _object_id(data.ingredient_id)
@@ -161,7 +163,7 @@ async def _register_movement(
         unit_base=data.unit_base,
         balance_after=balance_after,
         created_at=now,
-        user_id=data.user_id,
+        user_id=user_id,
         source_document=data.source_document,
         notes=data.notes,
         allocations=allocations,
@@ -209,12 +211,15 @@ async def get_movements(
     ingredient_id: str | None = None,
     movement_type: MovementType | None = None,
     limit: int = 100,
+    user_id: str | None = None,
 ) -> list[dict]:
     query: dict = {}
     if ingredient_id:
         query["ingredient_id"] = str(_object_id(ingredient_id))
     if movement_type:
         query["movement_type"] = movement_type.value
+    if user_id:
+        query["user_id"] = user_id
 
     cursor = (
         database[COLLECTION_NAME]

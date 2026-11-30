@@ -35,6 +35,12 @@ async def ensure_indexes() -> None:
     await database["inventory_movements"].create_index(
         [("movement_type", 1), ("created_at", -1)], name="type_created"
     )
+    await database["inventory_movements"].create_index(
+        [("user_id", 1), ("created_at", -1)], name="user_created"
+    )
+    await database["purchases"].create_index(
+        [("user_id", 1), ("purchased_at", -1)], name="user_purchased"
+    )
     await database["batches"].create_index(
         [("ingredient_id", 1), ("quantity", 1)], name="ingredient_quantity"
     )

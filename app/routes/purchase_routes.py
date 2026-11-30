@@ -16,8 +16,11 @@ router = APIRouter(
 
 
 @router.post("/", response_model=PurchaseResponse, status_code=201)
-async def create_new_purchase(data: PurchaseCreate):
-    return await create_purchase(data)
+async def create_new_purchase(
+    data: PurchaseCreate,
+    user: dict = Depends(get_current_user),
+):
+    return await create_purchase(data, user["id"])
 
 
 @router.get("/", response_model=list[PurchaseResponse])

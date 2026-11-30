@@ -21,11 +21,12 @@ def _serialize(document: dict) -> dict:
     return document
 
 
-async def create_waste(data: WasteCreate) -> dict:
+async def create_waste(data: WasteCreate, user_id: str | None = None) -> dict:
     """Registra una merma usando el único escritor de stock."""
     ingredient_id = str(_object_id(data.ingredient_id))
     return await register_movement(
-        InventoryMovementCreate(
+        user_id=user_id,
+        data=InventoryMovementCreate(
             ingredient_id=ingredient_id,
             movement_type=MovementType.WASTE,
             quantity=data.quantity,
@@ -44,12 +45,15 @@ async def get_wastes(
     ingredient_id: str | None = None,
     reason: WasteReason | None = None,
     limit: int = 100,
+    user_id: str | None = None,
 ) -> list[dict]:
     query: dict = {"movement_type": MovementType.WASTE.value}
     if ingredient_id:
         query["ingredient_id"] = str(_object_id(ingredient_id))
     if reason:
         query["source_document.reason"] = reason.value
+    if user_id:
+        query["user_id"] = user_id
 
     cursor = (
         database[COLLECTION_NAME]

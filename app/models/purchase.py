@@ -23,6 +23,7 @@ class Purchase(BaseModel):
     total_cost: float
     purchased_at: datetime
     status: Literal["pending", "completed"] = "pending"
+    user_id: str | None = None
     notes: str | None = None
     created_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)

@@ -20,8 +20,11 @@ router = APIRouter(
 )
 
 @router.post("/")
-async def create_new_ingredient(data: IngredientCreate):
-    return await create_ingredient(data)
+async def create_new_ingredient(
+    data: IngredientCreate,
+    user: dict = Depends(get_current_user),
+):
+    return await create_ingredient(data, user["id"])
 
 @router.get("/")
 async def list_ingredients():
@@ -40,9 +43,10 @@ async def get_ingredient(ingredient_id: str):
 @router.put("/{ingredient_id}")
 async def update_existing_ingredient(
     ingredient_id: str,
-    data: IngredientUpdate
+    data: IngredientUpdate,
+    user: dict = Depends(get_current_user),
 ):
-    ingredient = await update_ingredient(ingredient_id, data)
+    ingredient = await update_ingredient(ingredient_id, data, user["id"])
     if ingredient is None:
         raise HTTPException(
             status_code=404,

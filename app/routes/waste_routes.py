@@ -13,8 +13,11 @@ router = APIRouter(
 
 
 @router.post("/", response_model=InventoryMovementResponse, status_code=201)
-async def create_new_waste(data: WasteCreate):
-    return await create_waste(data)
+async def create_new_waste(
+    data: WasteCreate,
+    user: dict = Depends(get_current_user),
+):
+    return await create_waste(data, user["id"])
 
 
 @router.get("/", response_model=list[InventoryMovementResponse])
@@ -22,5 +25,6 @@ async def list_wastes(
     ingredient_id: str | None = None,
     reason: WasteReason | None = None,
     limit: int = Query(default=100, ge=1, le=500),
+    user_id: str | None = None,
 ):
-    return await get_wastes(ingredient_id, reason, limit)
+    return await get_wastes(ingredient_id, reason, limit, user_id)

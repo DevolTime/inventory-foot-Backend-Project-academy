@@ -37,7 +37,7 @@ def _to_datetime(value: date | None) -> datetime | None:
     return datetime.combine(value, time.min, tzinfo=timezone.utc)
 
 
-async def create_purchase(data: PurchaseCreate) -> dict:
+async def create_purchase(data: PurchaseCreate, user_id: str | None = None) -> dict:
     supplier_oid = _object_id(data.supplier_id)
     supplier = await database["suppliers"].find_one({"_id": supplier_oid})
     if supplier is None:
@@ -96,6 +96,7 @@ async def create_purchase(data: PurchaseCreate) -> dict:
         items=[PurchaseItem(**item) for item in validated],
         total_cost=round(sum(item["line_total"] for item in validated), 2),
         purchased_at=data.purchased_at or now,
+        user_id=user_id,
         notes=data.notes,
         created_at=now,
         updated_at=now,
@@ -112,7 +113,8 @@ async def create_purchase(data: PurchaseCreate) -> dict:
             # Cada ítem usa el único escritor de stock y deja su movimiento.
             for item in validated:
                 await register_movement(
-                    InventoryMovementCreate(
+                    user_id=user_id,
+                    data=InventoryMovementCreate(
                         ingredient_id=item["ingredient_id"],
                         movement_type=MovementType.PURCHASE,
                         quantity=item["quantity_base"],

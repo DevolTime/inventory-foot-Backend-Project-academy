@@ -29,6 +29,7 @@ class PurchaseResponse(BaseModel):
     total_cost: float
     purchased_at: datetime
     status: str
+    user_id: str | None = None
     notes: str | None = None
     created_at: datetime
     updated_at: datetime

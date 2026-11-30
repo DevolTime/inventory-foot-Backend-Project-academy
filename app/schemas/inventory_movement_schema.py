@@ -18,7 +18,6 @@ class InventoryMovementCreate(BaseModel):
     direction: Literal["in", "out"] = "in"  # solo aplica a adjustment
     batch_id: str | None = None
     expiration_date: date | None = None  # solo aplica a entradas
-    user_id: str | None = None
     source_document: dict | None = None
     notes: str | None = None
 
