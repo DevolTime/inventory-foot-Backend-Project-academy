@@ -24,9 +24,32 @@ client = AsyncMongoClient(
 # Selecciona la base de datos
 database = client[DATABASE_NAME]
 
+async def ensure_indexes() -> None:
+    """Crea los índices usados por las consultas habituales."""
+    await database["ingredients"].create_index(
+        [("active", 1), ("quantity", 1)], name="active_quantity"
+    )
+    await database["inventory_movements"].create_index(
+        [("ingredient_id", 1), ("created_at", -1)], name="ingredient_created"
+    )
+    await database["inventory_movements"].create_index(
+        [("movement_type", 1), ("created_at", -1)], name="type_created"
+    )
+    await database["batches"].create_index(
+        [("ingredient_id", 1), ("quantity", 1)], name="ingredient_quantity"
+    )
+    await database["purchases"].create_index(
+        [("supplier_id", 1), ("purchased_at", -1)], name="supplier_purchased"
+    )
+    await database["suppliers"].create_index(
+        [("active", 1), ("name", 1)], name="active_name"
+    )
+
+
 async def connect_to_mongo():
     """Comprobar la conexion con MongoDB """
     await client.admin.command("ping")
+    await ensure_indexes()
     print("MongoDB conectado correctamente")
 
 async def close_mongo_connection():
