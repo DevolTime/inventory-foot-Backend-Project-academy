@@ -10,6 +10,7 @@ from app.routes.inventory_routes import router as inventory_router
 from app.routes.batch_routes import router as batch_router
 from app.routes.supplier_routes import router as supplier_router
 from app.routes.purchase_routes import router as purchase_router
+from app.routes.waste_routes import router as waste_router
 
 
 @asynccontextmanager
@@ -41,6 +42,7 @@ app.include_router(inventory_router)
 app.include_router(batch_router)
 app.include_router(supplier_router)
 app.include_router(purchase_router)
+app.include_router(waste_router)
 
 
 @app.get("/")
