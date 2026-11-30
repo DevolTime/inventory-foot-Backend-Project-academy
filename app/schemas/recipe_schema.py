@@ -26,6 +26,10 @@ class RecipeUpdate(BaseModel):
     )
 
 
+class RecipeActiveUpdate(BaseModel):
+    active: bool
+
+
 class RecipeResponse(BaseModel):
     id: str
     name: str

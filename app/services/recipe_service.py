@@ -144,3 +144,18 @@ async def deactivate_recipe(recipe_id: str) -> dict | None:
     if result.matched_count == 0:
         return None
     return await get_recipe_by_id(recipe_id)
+
+
+async def set_recipe_active(recipe_id: str, active: bool) -> dict | None:
+    result = await database["recipes"].update_one(
+        {"_id": _object_id(recipe_id)},
+        {
+            "$set": {
+                "active": active,
+                "updated_at": datetime.now(timezone.utc),
+            }
+        },
+    )
+    if result.matched_count == 0:
+        return None
+    return await get_recipe_by_id(recipe_id)

@@ -134,10 +134,23 @@ with httpx.Client(base_url=BASE, timeout=10, headers=auth_headers()) as client:
     check("PUT sin campos -> 400", r.status_code == 400, brief(r))
 
     # --- Listado y filtro de activos ---
+    # La prueba crea y desactiva su propio ingrediente para no depender de
+    # datos manuales que puedan existir en la base de datos.
+    r = client.post("/api/ingredients/", json={
+        "name": "PRUEBA-AUDITORIA-INACTIVO",
+        "category": "Pruebas",
+        "quantity": 1,
+        "unit": "g",
+        "minimum_stock": 0,
+    })
+    inactive_id = r.json()["id"] if r.status_code == 200 else None
+    if inactive_id:
+        client.delete(f"/api/ingredients/{inactive_id}")
+
     r = client.get("/api/ingredients/")
     names = [d.get("name") for d in r.json()] if r.status_code == 200 else []
-    check("GET / solo activos (sin Arroz inactivo)",
-          r.status_code == 200 and "Arroz" not in names,
+    check("GET / solo activos (sin inactivo)",
+          r.status_code == 200 and "PRUEBA-AUDITORIA-INACTIVO" not in names,
           json.dumps(names, ensure_ascii=False))
 
     # --- Limpieza de los documentos creados por la prueba ---
@@ -150,10 +163,11 @@ with httpx.Client(base_url=BASE, timeout=10, headers=auth_headers()) as client:
           not any(n.startswith("PRUEBA-AUDITORIA") for n in names_after),
           json.dumps(names_after, ensure_ascii=False))
 
-    r = client.get("/api/ingredients/6b03c7923b8de2f6252daec9")
-    check("Historial conservado: Arroz inactivo consultable",
-          r.status_code == 200 and r.json().get("active") is False,
-          brief(r))
+    if inactive_id:
+        r = client.get(f"/api/ingredients/{inactive_id}")
+        check("Historial conservado: inactivo consultable",
+              r.status_code == 200 and r.json().get("active") is False,
+              brief(r))
 
 passed = sum(1 for s, _, _ in results if s == "PASS")
 failed = len(results) - passed
