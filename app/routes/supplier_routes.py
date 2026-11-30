@@ -1,0 +1,53 @@
+from fastapi import APIRouter, HTTPException, Query
+
+from app.schemas.supplier_schema import (
+    SupplierCreate,
+    SupplierResponse,
+    SupplierUpdate,
+)
+from app.services.supplier_service import (
+    create_supplier,
+    deactivate_supplier,
+    get_supplier_by_id,
+    get_suppliers,
+    update_supplier,
+)
+
+router = APIRouter(prefix="/api/suppliers", tags=["Suppliers"])
+
+
+@router.post("/", response_model=SupplierResponse, status_code=201)
+async def create_new_supplier(data: SupplierCreate):
+    return await create_supplier(data)
+
+
+@router.get("/", response_model=list[SupplierResponse])
+async def list_suppliers(active_only: bool = Query(default=True)):
+    return await get_suppliers(active_only)
+
+
+@router.get("/{supplier_id}", response_model=SupplierResponse)
+async def get_supplier(supplier_id: str):
+    supplier = await get_supplier_by_id(supplier_id)
+    if supplier is None:
+        raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    return supplier
+
+
+@router.put("/{supplier_id}", response_model=SupplierResponse)
+async def update_existing_supplier(supplier_id: str, data: SupplierUpdate):
+    supplier = await update_supplier(supplier_id, data)
+    if supplier is None:
+        raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    return supplier
+
+
+@router.delete("/{supplier_id}")
+async def delete_supplier(supplier_id: str):
+    supplier = await deactivate_supplier(supplier_id)
+    if supplier is None:
+        raise HTTPException(status_code=404, detail="Proveedor no encontrado")
+    return {
+        "message": "Proveedor desactivado correctamente",
+        "supplier": supplier,
+    }
