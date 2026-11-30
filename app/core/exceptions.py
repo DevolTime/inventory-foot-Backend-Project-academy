@@ -95,3 +95,8 @@ class UnauthorizedError(DomainError):
 class ForbiddenError(DomainError):
     status_code = 403
     detail = "No tienes permisos para esta acción"
+
+
+class InvalidDateRangeError(DomainError):
+    status_code = 422
+    detail = "Rango de fechas no válido"

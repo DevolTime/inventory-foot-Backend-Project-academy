@@ -1,3 +1,5 @@
+from datetime import date
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.schemas.sale_schema import SaleCreate, SaleResponse
@@ -28,9 +30,14 @@ async def list_sales(
     recipe_id: str | None = None,
     user_id: str | None = None,
     limit: int = Query(default=100, ge=1, le=500),
+    skip: int = Query(default=0, ge=0),
+    start_date: date | None = None,
+    end_date: date | None = None,
     _reporter: dict = Depends(get_current_reporter),
 ):
-    return await get_sales(recipe_id, user_id, limit)
+    return await get_sales(
+        recipe_id, user_id, limit, skip, start_date, end_date
+    )
 
 
 @router.get("/{sale_id}", response_model=SaleResponse)

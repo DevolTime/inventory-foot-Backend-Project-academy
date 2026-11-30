@@ -1,8 +1,9 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from bson import ObjectId
 
 from app.config.database import client, database
+from app.core.date_range import date_range_query
 from app.core.exceptions import (
     IngredientInactiveError,
     InsufficientStockError,
@@ -145,8 +146,11 @@ async def get_sales(
     recipe_id: str | None = None,
     user_id: str | None = None,
     limit: int = 100,
+    skip: int = 0,
+    start_date: date | None = None,
+    end_date: date | None = None,
 ) -> list[dict]:
-    query: dict = {}
+    query = date_range_query(start_date, end_date)
     if recipe_id:
         query["recipe_id"] = str(_object_id(recipe_id))
     if user_id:
@@ -155,6 +159,7 @@ async def get_sales(
         database["sales"]
         .find(query)
         .sort("sold_at", -1)
+        .skip(skip)
         .limit(limit)
     )
     return [_serialize(doc) async for doc in cursor]
