@@ -44,6 +44,15 @@ async def ensure_indexes() -> None:
     await database["suppliers"].create_index(
         [("active", 1), ("name", 1)], name="active_name"
     )
+    await database["users"].create_index(
+        [("username", 1)], name="username_unique", unique=True
+    )
+    await database["sessions"].create_index(
+        [("token_hash", 1)], name="token_hash_unique", unique=True
+    )
+    await database["sessions"].create_index(
+        [("expires_at", 1)], name="sessions_expiry", expireAfterSeconds=0
+    )
 
 
 async def connect_to_mongo():

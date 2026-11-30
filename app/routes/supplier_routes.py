@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.schemas.supplier_schema import (
     SupplierCreate,
@@ -12,8 +12,13 @@ from app.services.supplier_service import (
     get_suppliers,
     update_supplier,
 )
+from app.services.auth_service import get_current_user
 
-router = APIRouter(prefix="/api/suppliers", tags=["Suppliers"])
+router = APIRouter(
+    prefix="/api/suppliers",
+    tags=["Suppliers"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.post("/", response_model=SupplierResponse, status_code=201)

@@ -1,14 +1,16 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.services.inventory_service import (
     get_low_stock,
     get_movements,
     get_out_of_stock,
 )
+from app.services.auth_service import get_current_user
 
 router = APIRouter(
     prefix="/api/inventory",
     tags=["Inventory"],
+    dependencies=[Depends(get_current_user)],
 )
 
 

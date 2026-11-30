@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 
 from app.schemas.purchase_schema import PurchaseCreate, PurchaseResponse
 from app.services.purchase_service import (
@@ -6,8 +6,13 @@ from app.services.purchase_service import (
     get_purchase_by_id,
     get_purchases,
 )
+from app.services.auth_service import get_current_user
 
-router = APIRouter(prefix="/api/purchases", tags=["Purchases"])
+router = APIRouter(
+    prefix="/api/purchases",
+    tags=["Purchases"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.post("/", response_model=PurchaseResponse, status_code=201)

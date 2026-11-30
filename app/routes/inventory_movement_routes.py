@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.models.inventory_movement import MovementType
 from app.schemas.inventory_movement_schema import (
@@ -6,10 +6,12 @@ from app.schemas.inventory_movement_schema import (
     InventoryMovementResponse,
 )
 from app.services.inventory_service import get_movements, register_movement
+from app.services.auth_service import get_current_user
 
 router = APIRouter(
     prefix="/api/inventory-movements",
     tags=["Inventory movements"],
+    dependencies=[Depends(get_current_user)],
 )
 
 

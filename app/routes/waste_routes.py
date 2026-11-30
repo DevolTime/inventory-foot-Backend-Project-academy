@@ -1,10 +1,15 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 
 from app.schemas.inventory_movement_schema import InventoryMovementResponse
 from app.schemas.waste_schema import WasteCreate, WasteReason
 from app.services.waste_service import create_waste, get_wastes
+from app.services.auth_service import get_current_user
 
-router = APIRouter(prefix="/api/waste", tags=["Waste"])
+router = APIRouter(
+    prefix="/api/waste",
+    tags=["Waste"],
+    dependencies=[Depends(get_current_user)],
+)
 
 
 @router.post("/", response_model=InventoryMovementResponse, status_code=201)

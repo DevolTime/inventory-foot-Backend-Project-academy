@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from app.schemas.ingredient_schema import (
     IngredientCreate,
     IngredientUpdate
@@ -11,10 +11,12 @@ from app.services.ingredient_service import (
     update_ingredient,
     deactivate_ingredient
 )
+from app.services.auth_service import get_current_user
 
 router = APIRouter(
     prefix="/api/ingredients",
-    tags=["Ingredients"]
+    tags=["Ingredients"],
+    dependencies=[Depends(get_current_user)],
 )
 
 @router.post("/")

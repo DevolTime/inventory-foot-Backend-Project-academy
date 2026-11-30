@@ -65,3 +65,23 @@ class SupplierInactiveError(DomainError):
 class InvalidBatchError(DomainError):
     status_code = 422
     detail = "Lote no válido"
+
+
+class UserAlreadyExistsError(DomainError):
+    status_code = 409
+    detail = "El usuario o email ya existe"
+
+
+class InvalidCredentialsError(DomainError):
+    status_code = 401
+    detail = "Usuario o contraseña incorrectos"
+
+
+class UnauthorizedError(DomainError):
+    status_code = 401
+    detail = "Se requiere un token válido"
+
+
+class ForbiddenError(DomainError):
+    status_code = 403
+    detail = "No tienes permisos para esta acción"
