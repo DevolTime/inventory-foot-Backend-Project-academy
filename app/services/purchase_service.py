@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timezone
 
 from bson import ObjectId
 
-from app.config.database import database
+from app.config.database import client, database
 from app.core.exceptions import (
     IngredientInactiveError,
     InvalidBatchError,
@@ -100,36 +100,44 @@ async def create_purchase(data: PurchaseCreate) -> dict:
         created_at=now,
         updated_at=now,
     )
-    await database["purchases"].insert_one(
-        {"_id": purchase_oid, **purchase.model_dump()}
-    )
-
-    # Cada ítem usa el único escritor de stock y deja su movimiento.
-    for item in validated:
-        await register_movement(
-            InventoryMovementCreate(
-                ingredient_id=item["ingredient_id"],
-                movement_type=MovementType.PURCHASE,
-                quantity=item["quantity_base"],
-                unit_base=item["unit_base"],
-                expiration_date=item["expiration_date"],
-                source_document={
-                    "type": "purchase",
-                    "id": str(purchase_oid),
-                },
-                notes="Entrada por compra",
+    # Compra + movimientos + lotes + stock + estado: una sola transacción.
+    session = client.start_session()
+    async with session:
+        async with await session.start_transaction():
+            await database["purchases"].insert_one(
+                {"_id": purchase_oid, **purchase.model_dump()},
+                session=session,
             )
-        )
 
-    await database["purchases"].update_one(
-        {"_id": purchase_oid},
-        {
-            "$set": {
-                "status": "completed",
-                "updated_at": datetime.now(timezone.utc),
-            }
-        },
-    )
+            # Cada ítem usa el único escritor de stock y deja su movimiento.
+            for item in validated:
+                await register_movement(
+                    InventoryMovementCreate(
+                        ingredient_id=item["ingredient_id"],
+                        movement_type=MovementType.PURCHASE,
+                        quantity=item["quantity_base"],
+                        unit_base=item["unit_base"],
+                        expiration_date=item["expiration_date"],
+                        source_document={
+                            "type": "purchase",
+                            "id": str(purchase_oid),
+                        },
+                        notes="Entrada por compra",
+                    ),
+                    session=session,
+                )
+
+            await database["purchases"].update_one(
+                {"_id": purchase_oid},
+                {
+                    "$set": {
+                        "status": "completed",
+                        "updated_at": datetime.now(timezone.utc),
+                    }
+                },
+                session=session,
+            )
+
     return await get_purchase_by_id(str(purchase_oid))
 
 

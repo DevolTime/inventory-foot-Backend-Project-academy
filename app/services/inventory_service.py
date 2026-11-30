@@ -1,8 +1,9 @@
 from datetime import datetime, timezone
 
 from bson import ObjectId
+from pymongo.asynchronous.client_session import AsyncClientSession
 
-from app.config.database import database
+from app.config.database import client, database
 from app.core.exceptions import (
     IngredientInactiveError,
     InsufficientStockError,
@@ -34,22 +35,47 @@ def _delta(data: InventoryMovementCreate) -> int:
     return data.quantity if data.direction == "in" else -data.quantity
 
 
-async def _fefo_batches(ingredient_oid: ObjectId) -> list[dict]:
+async def _fefo_batches(
+    ingredient_oid: ObjectId,
+    session: AsyncClientSession | None = None,
+) -> list[dict]:
     """Lotes con stock, ordenados: primero los que vencen antes."""
-    cursor = database["batches"].find({
-        "ingredient_id": str(ingredient_oid),
-        "quantity": {"$gt": 0},
-    })
+    cursor = database["batches"].find(
+        {
+            "ingredient_id": str(ingredient_oid),
+            "quantity": {"$gt": 0},
+        },
+        session=session,
+    )
     batches = [doc async for doc in cursor]
     batches.sort(key=fefo_key)
     return batches
 
 
-async def register_movement(data: InventoryMovementCreate) -> dict:
+async def register_movement(
+    data: InventoryMovementCreate,
+    session: AsyncClientSession | None = None,
+) -> dict:
+    """Único escritor de stock. Si no recibe sesión, abre su transacción."""
+    if session is None:
+        session = client.start_session()
+        async with session:
+            async with await session.start_transaction():
+                return await _register_movement(data, session)
+    return await _register_movement(data, session)
+
+
+async def _register_movement(
+    data: InventoryMovementCreate,
+    session: AsyncClientSession,
+) -> dict:
     now = datetime.now(timezone.utc)
     ingredient_oid = _object_id(data.ingredient_id)
     ingredient_id = str(ingredient_oid)
-    ingredient = await database["ingredients"].find_one({"_id": ingredient_oid})
+    ingredient = await database["ingredients"].find_one(
+        {"_id": ingredient_oid},
+        session=session,
+    )
 
     if ingredient is None:
         raise NotFoundError("Ingrediente no encontrado")
@@ -73,10 +99,13 @@ async def register_movement(data: InventoryMovementCreate) -> dict:
 
     if delta > 0:
         if data.batch_id:
-            batch = await database["batches"].find_one({
-                "_id": _object_id(data.batch_id),
-                "ingredient_id": ingredient_id,
-            })
+            batch = await database["batches"].find_one(
+                {
+                    "_id": _object_id(data.batch_id),
+                    "ingredient_id": ingredient_id,
+                },
+                session=session,
+            )
             if batch is None:
                 raise InvalidBatchError(
                     f"Lote no encontrado para este ingrediente: {data.batch_id}"
@@ -106,7 +135,7 @@ async def register_movement(data: InventoryMovementCreate) -> dict:
             batch_plan.append({"insert": {"_id": new_oid, **batch.model_dump()}})
         allocations.append(BatchAllocation(batch_id=batch_id, quantity=delta))
     else:
-        batches = await _fefo_batches(ingredient_oid)
+        batches = await _fefo_batches(ingredient_oid, session)
         available = sum(batch["quantity"] for batch in batches)
         if available < data.quantity:
             raise InsufficientStockError(
@@ -138,12 +167,18 @@ async def register_movement(data: InventoryMovementCreate) -> dict:
         allocations=allocations,
     )
 
-    # Movimiento primero; después los lotes; al final el stock del ingrediente.
-    result = await database[COLLECTION_NAME].insert_one(movement.model_dump())
+    # Movimiento, lotes y stock: todo dentro de la misma transacción.
+    result = await database[COLLECTION_NAME].insert_one(
+        movement.model_dump(),
+        session=session,
+    )
 
     for action in batch_plan:
         if "insert" in action:
-            await database["batches"].insert_one(action["insert"])
+            await database["batches"].insert_one(
+                action["insert"],
+                session=session,
+            )
         else:
             await database["batches"].update_one(
                 {"_id": action["_id"]},
@@ -151,6 +186,7 @@ async def register_movement(data: InventoryMovementCreate) -> dict:
                     "$inc": {"quantity": action["delta"]},
                     "$set": {"updated_at": now},
                 },
+                session=session,
             )
 
     await database["ingredients"].update_one(
@@ -161,6 +197,7 @@ async def register_movement(data: InventoryMovementCreate) -> dict:
                 "updated_at": now,
             }
         },
+        session=session,
     )
     return {
         "id": str(result.inserted_id),
