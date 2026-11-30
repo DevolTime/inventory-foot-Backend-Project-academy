@@ -13,6 +13,7 @@ class PurchaseItem(BaseModel):
     unit_base: str
     unit_cost: float         # costo por unidad base
     line_total: float
+    expiration_date: datetime | None = None
 
 
 class Purchase(BaseModel):

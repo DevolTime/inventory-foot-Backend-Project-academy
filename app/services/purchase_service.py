@@ -1,10 +1,11 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, time, timezone
 
 from bson import ObjectId
 
 from app.config.database import database
 from app.core.exceptions import (
     IngredientInactiveError,
+    InvalidBatchError,
     InvalidObjectIdError,
     InvalidPurchaseError,
     NotFoundError,
@@ -29,6 +30,13 @@ def _serialize(document: dict) -> dict:
     return document
 
 
+def _to_datetime(value: date | None) -> datetime | None:
+    """Pydantic usa date; MongoDB necesita datetime."""
+    if value is None:
+        return None
+    return datetime.combine(value, time.min, tzinfo=timezone.utc)
+
+
 async def create_purchase(data: PurchaseCreate) -> dict:
     supplier_oid = _object_id(data.supplier_id)
     supplier = await database["suppliers"].find_one({"_id": supplier_oid})
@@ -36,6 +44,8 @@ async def create_purchase(data: PurchaseCreate) -> dict:
         raise NotFoundError("Proveedor no encontrado")
     if not supplier.get("active", True):
         raise SupplierInactiveError("El proveedor está inactivo")
+
+    now = datetime.now(timezone.utc)
 
     # Validación completa ANTES de escribir nada.
     seen: set[str] = set()
@@ -46,6 +56,11 @@ async def create_purchase(data: PurchaseCreate) -> dict:
                 f"Ingrediente duplicado en la compra: {item.ingredient_id}"
             )
         seen.add(item.ingredient_id)
+
+        if item.expiration_date and item.expiration_date < now.date():
+            raise InvalidBatchError(
+                "La fecha de vencimiento no puede estar en el pasado"
+            )
 
         ingredient = await database["ingredients"].find_one(
             {"_id": _object_id(item.ingredient_id)}
@@ -71,9 +86,9 @@ async def create_purchase(data: PurchaseCreate) -> dict:
             "unit_base": ingredient["unit"],
             "unit_cost": item.unit_cost,
             "line_total": line_total,
+            "expiration_date": _to_datetime(item.expiration_date),
         })
 
-    now = datetime.now(timezone.utc)
     purchase_oid = ObjectId()
     purchase = Purchase(
         supplier_id=data.supplier_id,
@@ -97,6 +112,7 @@ async def create_purchase(data: PurchaseCreate) -> dict:
                 movement_type=MovementType.PURCHASE,
                 quantity=item["quantity_base"],
                 unit_base=item["unit_base"],
+                expiration_date=item["expiration_date"],
                 source_document={
                     "type": "purchase",
                     "id": str(purchase_oid),

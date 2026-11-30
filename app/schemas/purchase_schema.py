@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, Field
 
@@ -11,6 +11,7 @@ class PurchaseItemCreate(BaseModel):
     quantity: float = Field(gt=0)
     unit: Unit
     unit_cost: float = Field(gt=0, description="Costo por unidad base")
+    expiration_date: date | None = None
 
 
 class PurchaseCreate(BaseModel):
