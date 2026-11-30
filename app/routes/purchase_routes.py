@@ -6,7 +6,7 @@ from app.services.purchase_service import (
     get_purchase_by_id,
     get_purchases,
 )
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_manager, get_current_user
 
 router = APIRouter(
     prefix="/api/purchases",
@@ -18,7 +18,7 @@ router = APIRouter(
 @router.post("/", response_model=PurchaseResponse, status_code=201)
 async def create_new_purchase(
     data: PurchaseCreate,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_manager),
 ):
     return await create_purchase(data, user["id"])
 

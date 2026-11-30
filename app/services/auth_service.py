@@ -19,7 +19,7 @@ from app.core.security import (
     verify_password,
 )
 from app.models.user import User
-from app.schemas.user_schema import UserCreate
+from app.schemas.user_schema import Role, UserCreate
 
 SESSION_HOURS = 24
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -131,3 +131,28 @@ async def get_current_admin(user: dict = Depends(get_current_user)) -> dict:
     if user.get("role") != "admin":
         raise ForbiddenError("Se requiere rol de administrador")
     return user
+
+
+def require_roles(*allowed: Role):
+    """Crea una dependencia que solo permite los roles indicados."""
+    names = {role.value for role in allowed}
+
+    async def dependency(user: dict = Depends(get_current_user)) -> dict:
+        if user.get("role") not in names:
+            raise ForbiddenError(
+                "No tienes permiso para esta acción. "
+                f"Roles permitidos: {', '.join(sorted(names))}"
+            )
+        return user
+
+    return dependency
+
+
+# Dueños del catálogo y de las entradas de stock.
+get_current_manager = require_roles(Role.ADMIN, Role.STAFF)
+# Quién puede registrar ventas.
+get_current_seller = require_roles(
+    Role.ADMIN, Role.STAFF, Role.CASHIER, Role.WAITER
+)
+# Quién puede consultar ventas y reportes.
+get_current_reporter = require_roles(Role.ADMIN, Role.STAFF, Role.CASHIER)

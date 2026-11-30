@@ -6,7 +6,7 @@ from app.schemas.inventory_movement_schema import (
     InventoryMovementResponse,
 )
 from app.services.inventory_service import get_movements, register_movement
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_manager, get_current_user
 
 router = APIRouter(
     prefix="/api/inventory-movements",
@@ -18,7 +18,7 @@ router = APIRouter(
 @router.post("/", response_model=InventoryMovementResponse, status_code=201)
 async def create_movement(
     data: InventoryMovementCreate,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_manager),
 ):
     return await register_movement(data, user_id=user["id"])
 

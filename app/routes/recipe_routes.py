@@ -5,7 +5,7 @@ from app.schemas.recipe_schema import (
     RecipeResponse,
     RecipeUpdate,
 )
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_manager, get_current_user
 from app.services.recipe_service import (
     create_recipe,
     deactivate_recipe,
@@ -22,7 +22,10 @@ router = APIRouter(
 
 
 @router.post("/", response_model=RecipeResponse, status_code=201)
-async def create_new_recipe(data: RecipeCreate):
+async def create_new_recipe(
+    data: RecipeCreate,
+    _manager: dict = Depends(get_current_manager),
+):
     return await create_recipe(data)
 
 
@@ -40,7 +43,11 @@ async def get_recipe(recipe_id: str):
 
 
 @router.put("/{recipe_id}", response_model=RecipeResponse)
-async def update_existing_recipe(recipe_id: str, data: RecipeUpdate):
+async def update_existing_recipe(
+    recipe_id: str,
+    data: RecipeUpdate,
+    _manager: dict = Depends(get_current_manager),
+):
     recipe = await update_recipe(recipe_id, data)
     if recipe is None:
         raise HTTPException(status_code=404, detail="Receta no encontrada")
@@ -48,7 +55,10 @@ async def update_existing_recipe(recipe_id: str, data: RecipeUpdate):
 
 
 @router.delete("/{recipe_id}")
-async def delete_recipe(recipe_id: str):
+async def delete_recipe(
+    recipe_id: str,
+    _manager: dict = Depends(get_current_manager),
+):
     recipe = await deactivate_recipe(recipe_id)
     if recipe is None:
         raise HTTPException(status_code=404, detail="Receta no encontrada")

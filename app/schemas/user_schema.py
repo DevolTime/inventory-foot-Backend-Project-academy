@@ -7,6 +7,8 @@ from pydantic import BaseModel, EmailStr, Field
 class Role(str, Enum):
     ADMIN = "admin"
     STAFF = "staff"
+    CASHIER = "cashier"
+    WAITER = "waiter"
 
 
 class UserCreate(BaseModel):

@@ -12,7 +12,7 @@ from app.services.supplier_service import (
     get_suppliers,
     update_supplier,
 )
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_manager, get_current_user
 
 router = APIRouter(
     prefix="/api/suppliers",
@@ -22,7 +22,10 @@ router = APIRouter(
 
 
 @router.post("/", response_model=SupplierResponse, status_code=201)
-async def create_new_supplier(data: SupplierCreate):
+async def create_new_supplier(
+    data: SupplierCreate,
+    _manager: dict = Depends(get_current_manager),
+):
     return await create_supplier(data)
 
 
@@ -40,7 +43,11 @@ async def get_supplier(supplier_id: str):
 
 
 @router.put("/{supplier_id}", response_model=SupplierResponse)
-async def update_existing_supplier(supplier_id: str, data: SupplierUpdate):
+async def update_existing_supplier(
+    supplier_id: str,
+    data: SupplierUpdate,
+    _manager: dict = Depends(get_current_manager),
+):
     supplier = await update_supplier(supplier_id, data)
     if supplier is None:
         raise HTTPException(status_code=404, detail="Proveedor no encontrado")
@@ -48,7 +55,10 @@ async def update_existing_supplier(supplier_id: str, data: SupplierUpdate):
 
 
 @router.delete("/{supplier_id}")
-async def delete_supplier(supplier_id: str):
+async def delete_supplier(
+    supplier_id: str,
+    _manager: dict = Depends(get_current_manager),
+):
     supplier = await deactivate_supplier(supplier_id)
     if supplier is None:
         raise HTTPException(status_code=404, detail="Proveedor no encontrado")

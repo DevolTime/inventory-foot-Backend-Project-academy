@@ -11,7 +11,7 @@ from app.services.ingredient_service import (
     update_ingredient,
     deactivate_ingredient
 )
-from app.services.auth_service import get_current_user
+from app.services.auth_service import get_current_manager, get_current_user
 
 router = APIRouter(
     prefix="/api/ingredients",
@@ -22,7 +22,7 @@ router = APIRouter(
 @router.post("/")
 async def create_new_ingredient(
     data: IngredientCreate,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_manager),
 ):
     return await create_ingredient(data, user["id"])
 
@@ -44,7 +44,7 @@ async def get_ingredient(ingredient_id: str):
 async def update_existing_ingredient(
     ingredient_id: str,
     data: IngredientUpdate,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(get_current_manager),
 ):
     ingredient = await update_ingredient(ingredient_id, data, user["id"])
     if ingredient is None:
@@ -56,7 +56,10 @@ async def update_existing_ingredient(
 
 
 @router.delete("/{ingredient_id}")
-async def delete_ingredient(ingredient_id: str):
+async def delete_ingredient(
+    ingredient_id: str,
+    _manager: dict = Depends(get_current_manager),
+):
     ingredient = await deactivate_ingredient(ingredient_id)
     if ingredient is None:
         raise HTTPException(
