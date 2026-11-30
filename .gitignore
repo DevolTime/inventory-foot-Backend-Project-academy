@@ -1,0 +1,14 @@
+# Secretos y configuración local
+.env
+
+# Entornos virtuales
+venv/
+.venv/
+
+# Archivos generados por Python
+__pycache__/
+*.py[cod]
+
+# Cachés de herramientas
+.pytest_cache/
+.mypy_cache/
