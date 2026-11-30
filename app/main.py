@@ -1,0 +1,57 @@
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from fastapi.responses import JSONResponse
+from app.config.database import connect_to_mongo, close_mongo_connection
+from app.core.exceptions import DomainError
+from app.routes.ingredient_routes import router as ingredient_router
+from app.routes.inventory_movement_routes import router as movement_router
+from app.routes.inventory_routes import router as inventory_router
+from app.routes.batch_routes import router as batch_router
+from app.routes.supplier_routes import router as supplier_router
+from app.routes.purchase_routes import router as purchase_router
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await connect_to_mongo()
+    yield
+    await close_mongo_connection()
+
+
+app = FastAPI(
+    title="Restaurant Management API",
+    description="API para gestionar el restaurante",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+
+@app.exception_handler(DomainError)
+async def domain_error_handler(request, exc: DomainError):
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+    )
+
+
+app.include_router(ingredient_router)
+app.include_router(movement_router)
+app.include_router(inventory_router)
+app.include_router(batch_router)
+app.include_router(supplier_router)
+app.include_router(purchase_router)
+
+
+@app.get("/")
+async def home():
+    return {
+        "message": "Backend del restaurante funcionando correctamente",
+    }
+
+@app.get("/api/health")
+async def health_check():
+    return {
+        "status": "online",
+        "message": "Restaurant API is running",
+    }
