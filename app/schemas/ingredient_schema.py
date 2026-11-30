@@ -43,3 +43,7 @@ class IngredientUpdate(BaseModel):
     quantity: float | None = Field(default=None, ge=0)
     unit: Unit | None = None
     minimum_stock: int | None = Field(default=None, ge=0)
+    active: bool | None = Field(
+        default=None,
+        description="Permite reactivar un ingrediente desactivado",
+    )
