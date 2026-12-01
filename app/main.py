@@ -4,7 +4,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pymongo.errors import OperationFailure
 from app.config.database import connect_to_mongo, close_mongo_connection
+from app.core.database_errors import (
+    REPLICA_SET_DETAIL,
+    is_replica_set_transaction_error,
+)
 from app.core.exceptions import DomainError
 from app.routes.ingredient_routes import router as ingredient_router
 from app.routes.inventory_movement_routes import router as movement_router
@@ -58,6 +63,20 @@ async def domain_error_handler(request, exc: DomainError):
     return JSONResponse(
         status_code=exc.status_code,
         content={"detail": exc.detail},
+    )
+
+
+@app.exception_handler(OperationFailure)
+async def mongo_operation_error_handler(request, exc: OperationFailure):
+    """Devuelve una pista clara si MongoDB no soporta transacciones."""
+    if is_replica_set_transaction_error(exc):
+        return JSONResponse(
+            status_code=503,
+            content={"detail": REPLICA_SET_DETAIL},
+        )
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Error de base de datos."},
     )
 
 
